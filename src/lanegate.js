@@ -95,7 +95,8 @@
   function classify(change, policy, freeze) {
     const files = change.files || [];
     const deleted = new Set(change.deleted || []);
-    const all = files.concat([...deleted].filter((f) => !files.includes(f)));
+    const fileSet = new Set(files);
+    const all = files.concat([...deleted].filter((f) => !fileSet.has(f)));
     const reasons = [];
     const hit = policy.rules.filter((r) => all.some((f) => matches(f, r.paths)));
     let risk = hit.length ? Math.max(...hit.map((r) => r.risk)) : policy.defaultRisk;
