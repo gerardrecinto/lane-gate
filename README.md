@@ -83,7 +83,7 @@ Not built: Salesforce metadata deploys (see [salesforce-devops](https://github.c
 
 ## Ideas borrowed
 
-Path-delta selection from [sfdx-git-delta](https://github.com/scolladon/sfdx-git-delta) and [sfdx-hardis](https://github.com/hardisgroupcom/sfdx-hardis), policy as data from Open Policy Agent, hash-chained attestations from in-toto and Sigstore transparency logs, and the four delivery metrics from DORA. The site animation is plain SVG and `requestAnimationFrame`, with scroll reveal through `IntersectionObserver` and `prefers-reduced-motion` respected, the techniques anime.js and GSAP are known for, with no dependency.
+Path-delta selection from [sfdx-git-delta](https://github.com/scolladon/sfdx-git-delta) and [sfdx-hardis](https://github.com/hardisgroupcom/sfdx-hardis), policy as data from Open Policy Agent, hash-chained attestations from in-toto and Sigstore transparency logs, and the four delivery metrics from DORA. The site animation uses [anime.js](https://animejs.com) 5 (MIT, vendored in `docs/` with its license): SVG motion paths, line drawing, split text, staggered timelines. It respects `prefers-reduced-motion`.
 
 ## Layout
 
@@ -92,7 +92,7 @@ Path-delta selection from [sfdx-git-delta](https://github.com/scolladon/sfdx-git
 | `src/lanegate.js` | The core. The CLI and the site both load this file |
 | `bin/lanegate.js` | CLI |
 | `policy.json`, `agents.json` | Rules, approvers and agent scopes |
-| `docs/` | GitHub Pages site. `npm run sync` copies the core, policy and sample ledger here, and a test fails if they drift |
+| `docs/` | GitHub Pages site (`lane-ui.js` and `lane-ui.css` are the demo, also used in the [salesforce-devops site](https://gerardrecinto.github.io/salesforce-devops/)). `npm run sync` copies the core, policy and sample ledger here, and a test fails if they drift |
 | `examples/` | Example changes and the sample ledger (`npm run sample` rebuilds it) |
 
 MIT licensed.
