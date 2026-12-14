@@ -79,7 +79,7 @@ The sample ledger in `examples/` is synthetic.
 
 This is a design-only model of the controls, built to be read and run. It is not a deployed SOX system.
 
-Not built: Salesforce metadata deploys (see [salesforce-devops-lab](https://github.com/gerardrecinto/salesforce-devops-lab) for delta validation and unlocked packages), Slack approval prompts, break-glass access, write-once ledger storage, and signed approvals.
+Not built: Salesforce metadata deploys (see [salesforce-devops](https://github.com/gerardrecinto/salesforce-devops) for delta validation and unlocked packages), Slack approval prompts, break-glass access, write-once ledger storage, and signed approvals.
 
 ## Ideas borrowed
 
