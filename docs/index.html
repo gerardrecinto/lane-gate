@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lane-gate: route every change to the right amount of oversight</title>
+<meta name="description" content="Classify a change into an agentic, ai-assisted or human-in-the-loop lane. Separate PR review and business sign-off gates, a hash-chained audit ledger, a kill switch and pipeline metrics. Runs in your browser.">
+<style>
+:root{--bg:#0b0f17;--panel:#121826;--line:#223049;--text:#e6ebf5;--mute:#93a1ba;--agentic:#4ade80;--assist:#fbbf24;--human:#f87171;--accent:#7dd3fc}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:5;background:rgba(11,15,23,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:18px;align-items:center;height:52px}
+nav b{margin-right:auto;letter-spacing:.02em}
+nav a{color:var(--mute);text-decoration:none;font-size:14px}
+nav a:hover,nav a:focus-visible{color:var(--text)}
+h1{font-size:clamp(34px,6vw,60px);line-height:1.05;margin:46px 0 12px;letter-spacing:-.02em}
+h1 span{background:linear-gradient(90deg,var(--agentic),var(--assist),var(--human));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--mute);max-width:640px;font-size:18px;margin:0 0 20px}
+section{padding:40px 0;border-top:1px solid var(--line)}
+h2{font-size:26px;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 22px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.hero-svg{width:100%;height:auto;display:block}
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .6s ease,transform .6s ease}
+.reveal.in{opacity:1;transform:none}
+.grid{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+textarea,select,input{width:100%;background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+textarea{min-height:92px;resize:vertical}
+button{background:#1a2438;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:14px inherit;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:#06121c;border-color:var(--accent);font-weight:600}
+button.warn{border-color:#7f1d1d;color:#fecaca}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chips button{font-size:13px;padding:6px 10px}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:14px;color:#06121c}
+.b-agentic{background:var(--agentic)}.b-ai-assisted{background:var(--assist)}.b-human-in-the-loop{background:var(--human)}.b-blocked{background:#e5e7eb}
+.gates{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.gate{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:13px;color:var(--mute);transition:all .4s}
+.gate.ok{border-color:var(--agentic);color:var(--agentic);background:rgba(74,222,128,.08)}
+ul.why{margin:8px 0 0;padding-left:18px;color:var(--mute);font-size:14px}
+#msg{min-height:24px;margin:10px 0 0;font-size:14px}
+#msg.bad{color:#fca5a5}#msg.good{color:#86efac}
+table{width:100%;border-collapse:collapse;font:12px ui-monospace,Menlo,monospace}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:500}
+tr.bad td{background:rgba(248,113,113,.15);color:#fecaca}
+.scroll{overflow-x:auto;max-height:260px;overflow-y:auto}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat b{display:block;font-size:28px;letter-spacing:-.02em}
+.stat span{color:var(--mute);font-size:13px}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin-top:12px;background:#0b1220}
+.bar i{display:block;transition:width .8s ease}
+.tbl td,.tbl th{white-space:normal;font:14px inherit}
+code{font:13px ui-monospace,Menlo,monospace;background:#0b1220;padding:1px 5px;border-radius:5px}
+footer{padding:30px 0 60px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.reveal{opacity:1;transform:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b>lane-gate</b><a href="#try">Try it</a><a href="#ledger">Ledger</a><a href="#metrics">Metrics</a><a href="#tradeoffs">Trade-offs</a><a href="https://github.com/gerardrecinto/lane-gate">GitHub</a></div></nav>
+
+<header class="wrap">
+  <h1>Every change gets a <span>lane</span>.</h1>
+  <p class="lead">Route a change to agentic, ai-assisted or human-in-the-loop by what it touches, not by who wrote it. Review and business sign-off stay separate gates. Every step lands in a hash-chained ledger an auditor can verify.</p>
+  <div class="panel">
+    <svg id="hero" class="hero-svg" viewBox="0 0 960 300" role="img" aria-label="Changes flow into a classifier and exit into one of three lanes">
+      <defs>
+        <linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#223049"/><stop offset="1" stop-color="#2f4468"/></linearGradient>
+      </defs>
+      <path id="p0" d="M150 150 C 260 150, 300 50, 420 50 L 800 50" fill="none" stroke="url(#g1)" stroke-width="3"/>
+      <path id="p1" d="M150 150 C 260 150, 300 150, 420 150 L 800 150" fill="none" stroke="url(#g1)" stroke-width="3"/>
+      <path id="p2" d="M150 150 C 260 150, 300 250, 420 250 L 800 250" fill="none" stroke="url(#g1)" stroke-width="3"/>
+      <rect x="40" y="120" width="110" height="60" rx="12" fill="#1a2438" stroke="#2f4468"/>
+      <text x="95" y="147" fill="#e6ebf5" font-size="14" text-anchor="middle">classify</text>
+      <text id="heroFile" x="95" y="166" fill="#93a1ba" font-size="10" text-anchor="middle"></text>
+      <g font-size="13" fill="#e6ebf5">
+        <text x="815" y="46" fill="#4ade80" font-weight="700">agentic</text><text x="815" y="63" fill="#93a1ba" font-size="11">agent reviews agent</text>
+        <text x="815" y="146" fill="#fbbf24" font-weight="700">ai-assisted</text><text x="815" y="163" fill="#93a1ba" font-size="11">human PR review</text>
+        <text x="815" y="246" fill="#f87171" font-weight="700">human-in-the-loop</text><text x="815" y="263" fill="#93a1ba" font-size="11">PR review + sign-off</text>
+      </g>
+      <g id="heroGates"></g>
+      <circle id="packet" r="9" cx="95" cy="150" fill="#7dd3fc" opacity="0"/>
+    </svg>
+  </div>
+</header>
+
+<section id="try"><div class="wrap">
+  <h2>Try it</h2>
+  <p class="sub">This runs the same <code>lanegate.js</code> as the CLI. Pick a change or edit the file list.</p>
+  <div class="grid">
+    <div class="panel reveal">
+      <div class="chips row" id="presets"></div>
+      <label for="files">Files changed (one per line)</label>
+      <textarea id="files" spellcheck="false"></textarea>
+      <div class="grid" style="gap:10px">
+        <div><label for="atype">Author</label><select id="atype"><option value="agent">agent</option><option value="human">human</option></select></div>
+        <div><label for="lines">Lines changed</label><input id="lines" type="number" min="0" value="20"></div>
+      </div>
+      <div class="row"><button class="primary" id="open">Open change</button></div>
+    </div>
+    <div class="panel reveal" aria-live="polite">
+      <div id="decision"><span class="sub">Open a change to see its lane.</span></div>
+      <div class="gates" id="gates"></div>
+      <ul class="why" id="why"></ul>
+      <div class="row">
+        <button id="ci-pass">CI passes</button><button id="ci-fail">CI fails</button>
+        <button id="approve">Approve next gate</button><button id="self" class="warn">Author approves own change</button>
+        <button id="deploy">Deploy</button>
+      </div>
+      <div class="row">
+        <button id="freeze-agent">Freeze agentic lane</button><button id="freeze-all" class="warn">Freeze everything</button><button id="unfreeze">Unfreeze</button>
+      </div>
+      <div id="msg" role="status"></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="ledger"><div class="wrap">
+  <h2>The ledger is the evidence</h2>
+  <p class="sub">Each entry holds the SHA-256 of its own body and the hash of the one before it. Change any field and every hash after it stops matching.</p>
+  <div class="panel reveal">
+    <div class="row" style="margin:0 0 10px"><button id="tamper" class="warn">Edit entry 2</button><button id="verify" class="primary">Verify chain</button><button id="reset">Rebuild from sample</button></div>
+    <div class="scroll"><table><thead><tr><th>#</th><th>time</th><th>event</th><th>change</th><th>detail</th><th>prev</th><th>hash</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div id="vmsg" role="status" style="margin-top:10px;font-size:14px"></div>
+  </div>
+</div></section>
+
+<section id="metrics"><div class="wrap">
+  <h2>The pipeline measures itself</h2>
+  <p class="sub">Computed in your browser from <code>examples/sample.ledger.jsonl</code>. The data is synthetic.</p>
+  <div class="panel reveal">
+    <div class="stats" id="stats"></div>
+    <div class="bar" id="bar" aria-label="Share of changes per lane"></div>
+    <p class="sub" id="barLegend" style="margin:8px 0 0;font-size:13px"></p>
+  </div>
+</div></section>
+
+<section id="tradeoffs"><div class="wrap">
+  <h2>Choices and what they cost</h2>
+  <div class="panel reveal"><table class="tbl">
+    <thead><tr><th>Chose</th><th>Instead of</th><th>Why</th><th>Cost, and when I would flip</th></tr></thead>
+    <tbody>
+      <tr><td>Route by what the change touches</td><td>Route by who wrote it</td><td>A human edit to a permission set is as risky as an agent's</td><td>Path rules miss risk that lives in content. Flip to content checks (diff parsing) when path rules over-escalate</td></tr>
+      <tr><td>Lanes only move up on failure</td><td>Auto-demote after a clean run</td><td>Fewer ways for a flaky check to lower oversight</td><td>Humans stay in the loop longer than needed. Flip when the over-handled count is high and failures are rare</td></tr>
+      <tr><td>Hash chain in a file</td><td>A database with row locks</td><td>Anyone can verify it with no service running</td><td>Detects edits, does not prevent them. Pair with write-once storage for a real audit</td></tr>
+      <tr><td>Deny by default for agents</td><td>Allow list of bad actions</td><td>A new tool is blocked until someone grants it</td><td>More grant requests early on</td></tr>
+      <tr><td>Freeze moves agentic work to ai-assisted</td><td>Block all agent work</td><td>Agents keep drafting while a human holds the merge</td><td>Reviewers get a burst of work. Use global freeze if the agent itself is suspect</td></tr>
+    </tbody></table>
+    <p class="sub" style="margin-top:12px">Design-only: this is a small tool and a model of the controls, not a deployed SOX system. Not built: Salesforce metadata deploys, Slack approvals, break-glass access, write-once storage. See the README.</p>
+  </div>
+</div></section>
+
+<footer><div class="wrap">MIT licensed. <a href="https://github.com/gerardrecinto/lane-gate">Source and tests</a>. Pairs with <a href="https://gerardrecinto.github.io/salesforce-devops-lab/">salesforce-devops-lab</a> for the deploy mechanics.</div></footer>
+
+<script src="lanegate.js"></script>
+<script>
+(function () {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (id) => document.getElementById(id);
+  const colors = { agentic: '#4ade80', 'ai-assisted': '#fbbf24', 'human-in-the-loop': '#f87171' };
+  const PRESETS = {
+    'UI label tweak (agent)': { files: ['force-app/main/lwc/dealDesk/dealDesk.html', 'force-app/main/labels/CustomLabels.labels-meta.xml'], atype: 'agent', lines: 18 },
+    'Apex service (agent)': { files: ['force-app/main/classes/AccountHealthService.cls', 'force-app/main/classes/AccountHealthServiceTest.cls'], atype: 'agent', lines: 96 },
+    'Quote flow (human)': { files: ['force-app/main/flows/Quote_Approval.flow-meta.xml'], atype: 'human', lines: 140 },
+    'Permission set (agent)': { files: ['force-app/main/permissionsets/Deal_Desk.permissionset-meta.xml'], atype: 'agent', lines: 40 },
+    'Edit the pipeline (agent)': { files: ['.github/workflows/deploy.yml'], atype: 'agent', lines: 22 },
+  };
+  let policy, led = [], change = null, freeze = { global: false, lanes: [], reason: '' }, n = 100;
+  const ts = () => new Date(Date.now()).toISOString();
+  const say = (t, cls) => { const m = $('msg'); m.textContent = t; m.className = cls || ''; };
+
+  // ---- hero animation: Web-free, rAF along the SVG path ----
+  const laneIdx = { agentic: 0, 'ai-assisted': 1, 'human-in-the-loop': 2 };
+  const heroGatesFor = { agentic: 2, 'ai-assisted': 2, 'human-in-the-loop': 3 };
+  let heroBusy = false;
+  function drawHeroGates() {
+    const g = $('heroGates'); g.innerHTML = '';
+    [0, 1, 2].forEach((i) => {
+      const y = [50, 150, 250][i];
+      const k = [2, 2, 3][i];
+      for (let j = 0; j < k; j++) {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', 520 + j * 80); c.setAttribute('cy', y); c.setAttribute('r', 7);
+        c.setAttribute('fill', '#121826'); c.setAttribute('stroke', '#2f4468'); c.id = 'hg' + i + '_' + j;
+        g.appendChild(c);
+      }
+    });
+  }
+  function flyPacket(lane, label, done) {
+    const i = laneIdx[lane], path = $('p' + i), pk = $('packet'), len = path.getTotalLength();
+    $('heroFile').textContent = label;
+    const k = heroGatesFor[lane];
+    document.querySelectorAll('#heroGates circle').forEach((c) => { c.setAttribute('fill', '#121826'); c.setAttribute('stroke', '#2f4468'); });
+    pk.setAttribute('fill', colors[lane]);
+    const lit = (x) => { for (let j = 0; j < k; j++) { const c = $('hg' + i + '_' + j); if (c && x >= 520 + j * 80) { c.setAttribute('fill', colors[lane]); c.setAttribute('stroke', colors[lane]); } } };
+    const end = len * 0.93;
+    if (reduce) {
+      const pt = path.getPointAtLength(end); pk.setAttribute('cx', pt.x); pk.setAttribute('cy', pt.y); pk.setAttribute('opacity', 1); lit(9999); done && done(); return;
+    }
+    const t0 = performance.now(), dur = 2200;
+    pk.setAttribute('opacity', 1);
+    (function step(now) {
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      const pt = path.getPointAtLength(end * e);
+      pk.setAttribute('cx', pt.x); pk.setAttribute('cy', pt.y); lit(pt.x);
+      if (p < 1) requestAnimationFrame(step); else done && done();
+    })(performance.now());
+  }
+  let demoTimer;
+  function heroLoop() {
+    if (reduce || heroBusy || document.hidden) return;
+    const names = Object.keys(PRESETS), name = names[Math.floor(Math.random() * names.length)], p = PRESETS[name];
+    const d = LaneGate.classify({ id: 'demo', author: 'x', authorType: p.atype, files: p.files, lines: p.lines }, policy);
+    heroBusy = true;
+    flyPacket(d.lane, name, () => { heroBusy = false; demoTimer = setTimeout(heroLoop, 1400); });
+  }
+
+  // ---- playground ----
+  function render() {
+    if (!change) return;
+    const st = LaneGate.stateOf(led, change.id);
+    const d = LaneGate.classify(Object.assign({}, change, st.validation ? { validation: st.validation } : {}), policy, freeze);
+    const miss = LaneGate.missingGates(d, st);
+    $('decision').innerHTML = '<span class="badge b-' + d.lane + '">' + d.lane + '</span> <span class="sub">risk ' + d.risk + (d.blocked ? ' . </span><span class="badge b-blocked">frozen</span>' : '</span>');
+    $('gates').innerHTML = d.gates.map((g) => '<span class="gate ' + (miss.includes(g) ? '' : 'ok') + '">' + (miss.includes(g) ? '' : '&#10003; ') + g + '</span>').join('');
+    $('why').innerHTML = d.reasons.map((r) => '<li>' + r.replace(/</g, '&lt;') + '</li>').join('');
+    return { st, d, miss };
+  }
+  function logDecision(reason) {
+    const st = LaneGate.stateOf(led, change.id);
+    const d = LaneGate.classify(Object.assign({}, change, st.validation ? { validation: st.validation } : {}), policy, freeze);
+    if (!st.decision || st.decision.lane !== d.lane) LaneGate.append(led, 'classified', change.id, { decision: d, reason }, ts());
+  }
+  function openChange() {
+    const files = $('files').value.split('\n').map((s) => s.trim()).filter(Boolean);
+    if (!files.length) { say('Add at least one file path.', 'bad'); return; }
+    change = { id: 'CHG-' + (++n), author: $('atype').value === 'agent' ? 'pr-drafter' : 'dev-1', authorType: $('atype').value, files, lines: +$('lines').value || 0 };
+    led = []; freeze = { global: false, lanes: [], reason: '' };
+    LaneGate.append(led, 'opened', change.id, { change }, ts());
+    const d = LaneGate.classify(change, policy, freeze);
+    LaneGate.append(led, 'classified', change.id, { decision: d, reason: 'opened' }, ts());
+    render(); drawLedger(); say('Opened ' + change.id + '.', 'good');
+    clearTimeout(demoTimer); heroBusy = true; flyPacket(d.lane, change.id, () => { heroBusy = false; demoTimer = setTimeout(heroLoop, 3000); });
+  }
+  function need() { if (!change) { say('Open a change first.', 'bad'); return false; } return true; }
+  function setFreeze(f, label) { freeze = f; LaneGate.append(led, 'freeze', null, f, ts()); logDecision('freeze'); render(); drawLedger(); say(label, 'good'); }
+  $('open').onclick = openChange;
+  $('ci-pass').onclick = () => { if (!need()) return; LaneGate.append(led, 'validated', change.id, { passed: true }, ts()); logDecision('validated'); render(); drawLedger(); say('CI passed.', 'good'); };
+  $('ci-fail').onclick = () => {
+    if (!need()) return; const before = render().d.lane;
+    LaneGate.append(led, 'validated', change.id, { passed: false }, ts());
+    const st = LaneGate.stateOf(led, change.id);
+    const d = LaneGate.classify(Object.assign({}, change, { validation: st.validation }), policy, freeze);
+    if (d.lane !== before) LaneGate.append(led, 'classified', change.id, { decision: d, reason: 'escalated' }, ts());
+    render(); drawLedger(); say(d.lane !== before ? 'CI failed. Escalated from ' + before + ' to ' + d.lane + '.' : 'CI failed. Already in the highest lane.', 'bad');
+    if (d.lane !== before) { heroBusy = true; flyPacket(d.lane, change.id, () => { heroBusy = false; }); }
+  };
+  $('approve').onclick = () => {
+    if (!need()) return; const r = render();
+    const gate = r.miss.find((g) => g !== 'validate');
+    if (r.miss.includes('validate')) { say('Run CI first.', 'bad'); return; }
+    if (!gate) { say('Every gate is met. Deploy.', 'good'); return; }
+    const who = { 'agent-review': ['reviewer', 'agent'], 'pr-review': [policy.approvers.code[0], 'human'], 'business-signoff': [policy.approvers.business[0], 'human'] }[gate];
+    const a = { gate, by: who[0], role: who[1] };
+    const err = LaneGate.checkApproval(change, r.d, r.st.approvals, a, policy);
+    if (err) { say('Refused: ' + err, 'bad'); return; }
+    LaneGate.append(led, 'approved', change.id, a, ts()); render(); drawLedger(); say(gate + ' recorded for ' + a.by + '.', 'good');
+  };
+  $('self').onclick = () => {
+    if (!need()) return; const r = render();
+    const err = LaneGate.checkApproval(change, r.d, r.st.approvals, { gate: r.d.gates.includes('pr-review') ? 'pr-review' : 'agent-review', by: change.author, role: change.authorType }, policy);
+    say(err ? 'Refused: ' + err : 'Accepted (agent-review by a different identity would be needed).', err ? 'bad' : 'good');
+  };
+  $('deploy').onclick = () => {
+    if (!need()) return; const r = render();
+    if (r.d.blocked) { say('Refused: ' + r.d.reasons[r.d.reasons.length - 1], 'bad'); return; }
+    if (r.miss.length) { say('Refused: missing ' + r.miss.join(', ') + '.', 'bad'); return; }
+    LaneGate.append(led, 'deployed', change.id, { outcome: 'success', env: 'production' }, ts()); drawLedger(); say('Deployed ' + change.id + '. Evidence is in the ledger.', 'good');
+  };
+  $('freeze-agent').onclick = () => { if (need()) setFreeze({ global: freeze.global, lanes: ['agentic'], reason: 'agent misbehaved' }, 'Agentic lane frozen. Agent work now needs a human PR review.'); };
+  $('freeze-all').onclick = () => { if (need()) setFreeze({ global: true, lanes: freeze.lanes, reason: 'audit window' }, 'Global freeze. Nothing deploys.'); };
+  $('unfreeze').onclick = () => { if (need()) setFreeze({ global: false, lanes: [], reason: '' }, 'Unfrozen.'); };
+
+  // ---- ledger view ----
+  function drawLedger(badAt) {
+    const tb = $('rows'); tb.innerHTML = '';
+    led.forEach((e) => {
+      const tr = document.createElement('tr'); if (badAt && e.seq >= badAt) tr.className = 'bad';
+      const detail = e.type === 'classified' ? e.data.decision.lane + ' (' + e.data.reason + ')' : e.type === 'approved' ? e.data.gate + ' by ' + e.data.by : e.type === 'validated' ? (e.data.passed ? 'pass' : 'fail') : e.type === 'deployed' ? e.data.outcome : e.type === 'freeze' ? (e.data.global ? 'global' : e.data.lanes.join(',') || 'off') : '';
+      [e.seq, e.ts.slice(5, 16).replace('T', ' '), e.type, e.change || '-', detail, e.prev.slice(0, 8), e.hash.slice(0, 8)].forEach((v) => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+    $('vmsg').textContent = ''; const s = $('rows').parentNode.parentNode; s.scrollTop = s.scrollHeight;
+  }
+  $('verify').onclick = () => {
+    if (!led.length) { $('vmsg').textContent = 'Nothing to verify yet.'; return; }
+    const r = LaneGate.verify(led);
+    drawLedger(r.ok ? 0 : r.at);
+    $('vmsg').style.color = r.ok ? '#86efac' : '#fca5a5';
+    $('vmsg').textContent = r.ok ? 'Chain intact: ' + r.entries + ' entries, head ' + r.head.slice(0, 16) + '...' : 'TAMPERED at entry ' + r.at + ': ' + r.error + '. Entries from #' + r.at + ' on cannot be trusted.';
+  };
+  $('tamper').onclick = () => {
+    if (led.length < 2) { $('vmsg').textContent = 'Open a change first.'; return; }
+    const e = led[1]; const d = JSON.stringify(e.data);
+    e.data = JSON.parse(d.replace(/"lane":"[a-z-]+"/, '"lane":"agentic"').replace(/"passed":false/, '"passed":true'));
+    if (JSON.stringify(e.data) === d) e.data.note = 'edited';
+    $('vmsg').style.color = '#fcd34d'; $('vmsg').textContent = 'Entry 2 edited in memory. Now verify.';
+  };
+  async function loadSample() {
+    const t = await (await fetch('sample.ledger.jsonl')).text();
+    return t.split('\n').filter(Boolean).map(JSON.parse);
+  }
+  $('reset').onclick = async () => { led = await loadSample(); change = null; drawLedger(); $('vmsg').style.color = '#93a1ba'; $('vmsg').textContent = 'Loaded the 33-entry sample ledger.'; };
+
+  function drawMetrics(sample) {
+    const m = LaneGate.metrics(sample, policy);
+    const f = (v) => (v === null ? 'n/a' : v >= 60 ? (v / 60).toFixed(1) + ' h' : Math.round(v) + ' min');
+    const cells = [[m.changes, 'changes seen'], [f(m.leadTimeMinutes.p50), 'median lead time'], [Math.round(m.failureRate * 100) + '%', 'deploys failed or rolled back'], [m.overHandled, 'agent-eligible changes a human also reviewed']];
+    $('stats').innerHTML = cells.map((c) => '<div class="stat"><b>' + c[0] + '</b><span>' + c[1] + '</span></div>').join('');
+    const total = m.changes || 1;
+    $('bar').innerHTML = policy.lanes.map((l) => '<i style="width:' + (m.laneShare[l] / total * 100) + '%;background:' + colors[l] + '"></i>').join('');
+    $('barLegend').textContent = policy.lanes.map((l) => l + ' ' + m.laneShare[l]).join('   ');
+  }
+
+  // ---- scroll reveal ----
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 }) : null;
+  document.querySelectorAll('.reveal').forEach((el) => (io ? io.observe(el) : el.classList.add('in')));
+
+  (async function init() {
+    policy = await (await fetch('policy.json')).json();
+    const box = $('presets');
+    Object.keys(PRESETS).forEach((name) => {
+      const b = document.createElement('button'); b.textContent = name;
+      b.onclick = () => { const p = PRESETS[name]; $('files').value = p.files.join('\n'); $('atype').value = p.atype; $('lines').value = p.lines; openChange(); };
+      box.appendChild(b);
+    });
+    $('files').value = PRESETS['Apex service (agent)'].files.join('\n');
+    drawHeroGates();
+    const sample = await loadSample();
+    led = sample; drawLedger(); drawMetrics(sample);
+    if (!reduce) setTimeout(heroLoop, 600); else flyPacket('ai-assisted', 'reduced motion', null);
+  })();
+})();
+</script>
+</body>
+</html>

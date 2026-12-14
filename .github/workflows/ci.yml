@@ -1,0 +1,22 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: sample ledger verifies and tampering is caught
+        run: |
+          node bin/lanegate.js verify examples/sample.ledger.jsonl
+          cp examples/sample.ledger.jsonl /tmp/t.jsonl
+          sed -i 's/"passed":true/"passed":false/' /tmp/t.jsonl
+          if node bin/lanegate.js verify /tmp/t.jsonl; then echo "tamper not caught"; exit 1; fi

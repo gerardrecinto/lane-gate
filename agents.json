@@ -1,0 +1,16 @@
+{
+  "agents": {
+    "pr-drafter": {
+      "lanes": ["agentic", "ai-assisted"],
+      "can": ["read_repo", "open_pr", "run_validate", "comment"],
+      "sandbox": { "salesforce": "scratch-org", "custom-app": "ephemeral-env" },
+      "never": ["deploy_prod", "approve", "edit_policy", "edit_workflows", "read_secrets", "force_push"]
+    },
+    "reviewer": {
+      "lanes": ["agentic"],
+      "can": ["read_repo", "comment", "approve_agent_lane"],
+      "sandbox": { "salesforce": "none", "custom-app": "none" },
+      "never": ["deploy_prod", "approve", "edit_policy", "edit_workflows", "read_secrets", "force_push"]
+    }
+  }
+}

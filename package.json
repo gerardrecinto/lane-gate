@@ -1,0 +1,13 @@
+{
+  "name": "lane-gate",
+  "version": "0.1.0",
+  "description": "Route each change to an agentic, ai-assisted or human-in-the-loop lane, with separate PR review and business sign-off gates, a hash-chained audit ledger, a kill switch and pipeline metrics.",
+  "bin": { "lanegate": "bin/lanegate.js" },
+  "scripts": {
+    "sync": "cp src/lanegate.js docs/lanegate.js && cp policy.json docs/policy.json && cp examples/sample.ledger.jsonl docs/sample.ledger.jsonl",
+    "sample": "node scripts/make-sample.js && npm run sync",
+    "test": "node --test test/lanegate.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

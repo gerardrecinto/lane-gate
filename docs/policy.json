@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "lanes": ["agentic", "ai-assisted", "human-in-the-loop"],
+  "thresholds": { "agentic": 2, "ai-assisted": 6 },
+  "defaultRisk": 3,
+  "largeChangeLines": 400,
+  "codePaths": ["force-app/**/classes/**", "force-app/**/triggers/**", "apps/**/src/**"],
+  "testPaths": ["**/*Test.cls", "**/*.test.*", "apps/**/tests/**"],
+  "approvers": {
+    "code": ["code-owner-a", "code-owner-b"],
+    "business": ["revenue-ops-lead", "finance-systems-lead"]
+  },
+  "rules": [
+    { "id": "pipeline-self-change", "paths": [".github/workflows/**", "policy.json", "agents.json"], "risk": 6, "floor": "human-in-the-loop", "why": "changes to the pipeline or its rules need a human; an agent never edits its own guardrails" },
+    { "id": "access-model", "paths": ["force-app/**/permissionsets/**", "force-app/**/profiles/**", "force-app/**/sharingRules/**"], "risk": 6, "floor": "human-in-the-loop", "signoff": true, "why": "who can see and edit revenue data" },
+    { "id": "revenue-automation", "paths": ["force-app/**/flows/**", "force-app/**/triggers/**"], "risk": 5, "floor": "ai-assisted", "signoff": true, "why": "runs on quotes, contracts and opportunities" },
+    { "id": "schema-migration", "paths": ["apps/**/migrations/**", "force-app/**/objects/**"], "risk": 5, "floor": "ai-assisted", "why": "hard to reverse" },
+    { "id": "apex-or-service-code", "paths": ["force-app/**/classes/**", "apps/**/src/**"], "risk": 3, "why": "business logic, covered by tests" },
+    { "id": "ui-and-copy", "paths": ["force-app/**/lwc/**", "force-app/**/labels/**", "docs/**", "**/*.md"], "risk": 1, "why": "no data path" }
+  ]
+}
